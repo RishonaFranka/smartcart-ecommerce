@@ -1,0 +1,142 @@
+const products = [
+  { id: 1, name: "Wireless Earbuds", category: "Electronics", price: 1499 },
+  { id: 2, name: "Smart Fitness Band", category: "Electronics", price: 1999 },
+  { id: 3, name: "Canvas Backpack", category: "Accessories", price: 899 },
+  { id: 4, name: "Minimalist Wallet", category: "Accessories", price: 499 },
+  { id: 5, name: "Desk LED Lamp", category: "Home", price: 799 },
+  { id: 6, name: "Ceramic Mug Set", category: "Home", price: 599 }
+];
+
+let cart = JSON.parse(localStorage.getItem("smartshop_cart")) || [];
+
+const productGrid = document.getElementById("product-grid");
+const recGrid = document.getElementById("rec-grid");
+const recReason = document.getElementById("rec-reason");
+const searchInput = document.getElementById("search-input");
+const categoryFilter = document.getElementById("category-filter");
+const sortFilter = document.getElementById("sort-filter");
+const cartItemsEl = document.getElementById("cart-items");
+const cartCountEl = document.getElementById("cart-count");
+const cartTotalEl = document.getElementById("cart-total");
+const clearCartBtn = document.getElementById("clear-cart-btn");
+
+function getFilteredProducts() {
+  const query = searchInput.value.trim().toLowerCase();
+  const category = categoryFilter.value;
+  const sort = sortFilter.value;
+
+  let list = products.filter((item) => {
+    const matchesSearch = item.name.toLowerCase().includes(query);
+    const matchesCategory = category === "all" || item.category === category;
+    return matchesSearch && matchesCategory;
+  });
+
+  if (sort === "low-high") {
+    list = [...list].sort((a, b) => a.price - b.price);
+  } else if (sort === "high-low") {
+    list = [...list].sort((a, b) => b.price - a.price);
+  }
+
+  return list;
+}
+
+function createProductCard(item) {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `
+    <span class="tag">${item.category}</span>
+    <h3>${item.name}</h3>
+    <div class="price">₹${item.price}</div>
+    <button type="button" onclick="addToCart(${item.id})">Add to Cart</button>
+  `;
+  return card;
+}
+
+function renderProducts() {
+  const list = getFilteredProducts();
+  productGrid.innerHTML = "";
+
+  if (list.length === 0) {
+    productGrid.innerHTML = "<p class='muted'>No matching products found.</p>";
+    return;
+  }
+
+  list.forEach((item) => productGrid.appendChild(createProductCard(item)));
+}
+
+function renderRecommendations() {
+  recGrid.innerHTML = "";
+  let suggestions = [];
+
+  if (cart.length > 0) {
+    const lastAdded = cart[cart.length - 1];
+    suggestions = products.filter(
+      (p) => p.category === lastAdded.category && p.id !== lastAdded.id
+    );
+    recReason.textContent = `Because you added "${lastAdded.name}" (${lastAdded.category}):`;
+  } else if (categoryFilter.value !== "all") {
+    suggestions = products.filter((p) => p.category === categoryFilter.value);
+    recReason.textContent = `Top picks in ${categoryFilter.value}:`;
+  } else {
+    suggestions = products.slice(0, 2);
+    recReason.textContent = "Showing popular picks to get you started.";
+  }
+
+  if (suggestions.length === 0) {
+    suggestions = products.filter((p) => !cart.some((c) => c.id === p.id)).slice(0, 2);
+  }
+
+  suggestions.forEach((item) => recGrid.appendChild(createProductCard(item)));
+}
+
+function addToCart(productId) {
+  const found = products.find((p) => p.id === productId);
+  if (!found) return;
+  cart.push(found);
+  localStorage.setItem("smartshop_cart", JSON.stringify(cart));
+  renderCart();
+  renderRecommendations();
+}
+
+function renderCart() {
+  cartItemsEl.innerHTML = "";
+  let total = 0;
+
+  if (cart.length === 0) {
+    cartItemsEl.innerHTML = "<li class='muted'>Your cart is empty.</li>";
+  } else {
+    cart.forEach((item) => {
+      total += item.price;
+      const li = document.createElement("li");
+      li.textContent = `${item.name} — ₹${item.price}`;
+      cartItemsEl.appendChild(li);
+    });
+  }
+
+  cartCountEl.textContent = cart.length;
+  cartTotalEl.textContent = total;
+}
+
+clearCartBtn.addEventListener("click", () => {
+  cart = [];
+  localStorage.removeItem("smartshop_cart");
+  renderCart();
+  renderRecommendations();
+});
+
+searchInput.addEventListener("input", () => {
+  renderProducts();
+});
+
+categoryFilter.addEventListener("change", () => {
+  renderProducts();
+  renderRecommendations();
+});
+
+sortFilter.addEventListener("change", () => {
+  renderProducts();
+});
+
+renderProducts();
+renderRecommendations();
+renderCart();
